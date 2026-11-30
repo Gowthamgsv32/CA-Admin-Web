@@ -57,8 +57,12 @@ function loadFromCache(contentType, day) {
 function saveToCache(contentType, day, payload) {
   try {
     localStorage.setItem(cacheKey(contentType, day), JSON.stringify(payload))
+    return true
   } catch {
-    // localStorage unavailable/full — not critical, just skip caching.
+    // Usually a full quota — months of accumulated day/category entries can
+    // add up. Not fatal: the in-memory generatedRef (see component) still
+    // has this result for the rest of the session either way.
+    return false
   }
 }
 
@@ -97,6 +101,26 @@ function DailyBytesParser() {
   const [dayJson, setDayJson] = useState(null)
   const [monthJson, setMonthJson] = useState(null)
   const [zipBytes, setZipBytes] = useState(null)
+
+  // In-memory copy of every generated {html, json}, keyed the same as
+  // localStorage (cacheKey) — the source of truth for "is this type already
+  // generated" within the current tab. localStorage (via saveToCache) is
+  // only a best-effort convenience for surviving a reload; relying on it
+  // alone meant a single quota-exceeded write (easy after months of daily
+  // generations piling up under the same origin) would silently drop a
+  // type's cache entry while its preview still showed fine on screen, so
+  // "Convert JSON" kept reporting that type as never generated even
+  // immediately after regenerating it.
+  const generatedRef = useRef({})
+
+  function rememberGenerated(type, forDay, payload) {
+    generatedRef.current[cacheKey(type, forDay)] = payload
+    saveToCache(type, forDay, payload)
+  }
+
+  function loadGenerated(type, forDay) {
+    return generatedRef.current[cacheKey(type, forDay)] || loadFromCache(type, forDay)
+  }
 
   const [htmlPreviewExpanded, setHtmlPreviewExpanded] = useState(true)
   const [dayJsonExpanded, setDayJsonExpanded] = useState(true)
@@ -199,7 +223,7 @@ function DailyBytesParser() {
       return
     }
 
-    const cached = loadFromCache(contentType, day)
+    const cached = loadGenerated(contentType, day)
     if (cached) {
       setResultHtml(cached.html)
       setResultJson(cached.json)
@@ -302,7 +326,7 @@ function DailyBytesParser() {
 
       setResultHtml(result.html)
       setResultJson(result.json)
-      saveToCache(contentType, day, { html: result.html, json: result.json })
+      rememberGenerated(contentType, day, { html: result.html, json: result.json })
     } catch (err) {
       setError(`Something went wrong: ${err.message}`)
     } finally {
@@ -331,7 +355,7 @@ function DailyBytesParser() {
     const missing = []
     const resultsByType = {}
     for (const type of BYTES_ORDER) {
-      const cached = loadFromCache(type, day)
+      const cached = loadGenerated(type, day)
       if (!cached) {
         missing.push(LABEL_BY_CONTENT_TYPE[type])
       } else {
