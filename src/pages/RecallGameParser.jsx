@@ -85,6 +85,13 @@ function RecallGameParser() {
   const [generating, setGenerating] = useState(false)
   const [generateProgress, setGenerateProgress] = useState('')
   const [generateError, setGenerateError] = useState('')
+  // Per-article outcome of the last generate/retry, keyed by article id —
+  // { status: 'success'|'error', data?, error? }. Lets one article's
+  // failure (a flaky Gemini call, a content-policy hiccup) be retried on
+  // its own instead of re-running the whole batch and re-spending the
+  // quota on articles that already succeeded.
+  const [articleResults, setArticleResults] = useState({})
+  const [retryingId, setRetryingId] = useState(null)
   const [topicsJson, setTopicsJson] = useState(null)
   const [topicsExpanded, setTopicsExpanded] = useState(true)
   const [monthJsonRecall, setMonthJsonRecall] = useState(null)
@@ -219,8 +226,69 @@ function RecallGameParser() {
     })
   }, [currentRecallRoot, gameDateDMY, selectedList.length])
 
+  async function generateOneArticle(article) {
+    const res = await fetch(`${WORKER_URL}/generate-recall`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        article: {
+          title_en: article.title_en,
+          desc_en: article.desc_en,
+          category: article.category,
+          date: article.date,
+        },
+      }),
+    })
+
+    const result = await res.json()
+    if (result.error) throw new Error(result.error)
+    return result.data
+  }
+
+  // Builds and merges the day/month JSON once every selected article has a
+  // successful result — called right after the initial batch if nothing
+  // failed, and again after a retry finally clears the last failure.
+  async function buildAndMergeFromResults(results) {
+    setGenerateProgress('Merging with month data…')
+
+    const generatedList = selectedList.map((article) => results[article.id].data)
+
+    const dateDMY = isoToDMY(gameDate)
+    const dayMonthKey = monthKeyFromDMY(dateDMY)
+    const nextVer = nextMonthVerStamp(currentRecallRoot, dayMonthKey)
+    const dayTopicsJson = buildTopicsJson({ dateDMY, ver: nextVer, generatedList })
+
+    let serverMonthJson = null
+    const monthRes = await fetchFresh(`${RECALL_GAME_BASE}/${dayMonthKey}.json`)
+    if (monthRes.ok) {
+      serverMonthJson = await monthRes.json()
+    } else if (monthRes.status !== 404 && monthRes.status !== 403) {
+      // Spaces returns 403 (not 404) for a GET on a key that was never
+      // written, when the bucket doesn't allow public listing — so a
+      // 403 here just means this is a brand-new month.
+      throw new Error(`Failed to load ${dayMonthKey}.json (${monthRes.status})`)
+    }
+
+    // `monthJsonRecall` (component state) already reflects any earlier,
+    // not-yet-published batch generated for this same month this session —
+    // union it in so that progress isn't silently lost just because this
+    // generate re-fetches the server's copy fresh.
+    const mergedMonthJson = mergeTopicsMonthJson({
+      serverMonthJson,
+      localMonthJson: monthJsonRecall,
+      dayTopics: dayTopicsJson.topics,
+      ver: nextVer,
+    })
+    const zipData = zipFileFromMonthJson(dayMonthKey, mergedMonthJson)
+
+    setTopicsJson(dayTopicsJson)
+    setMonthJsonRecall(mergedMonthJson)
+    setZipBytesRecall(zipData)
+  }
+
   async function handleGenerateTopics() {
     setGenerateError('')
+    setArticleResults({})
     setTopicsJson(null)
     setMonthJsonRecall(null)
     setZipBytesRecall(null)
@@ -243,67 +311,61 @@ function RecallGameParser() {
 
     setGenerating(true)
     try {
-      const generatedList = []
+      // Every article is attempted even if an earlier one fails, so one bad
+      // generation doesn't throw away work already done on the rest of the
+      // batch — failures surface as a per-article Retry button instead.
+      const results = {}
       for (let i = 0; i < selectedList.length; i++) {
         const article = selectedList[i]
         setGenerateProgress(`Generating ${i + 1} of ${selectedList.length}…`)
+        try {
+          const data = await generateOneArticle(article)
+          results[article.id] = { status: 'success', data }
+        } catch (err) {
+          results[article.id] = { status: 'error', error: err.message }
+        }
+      }
+      setArticleResults(results)
 
-        const res = await fetch(`${WORKER_URL}/generate-recall`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            article: {
-              title_en: article.title_en,
-              desc_en: article.desc_en,
-              category: article.category,
-              date: article.date,
-            },
-          }),
-        })
-
-        const result = await res.json()
-        if (result.error) throw new Error(`"${article.title_en}": ${result.error}`)
-        generatedList.push(result.data)
+      const failedCount = Object.values(results).filter((r) => r.status === 'error').length
+      if (failedCount > 0) {
+        setGenerateError(
+          `${failedCount} article${failedCount === 1 ? '' : 's'} failed to generate — retry just ${failedCount === 1 ? 'it' : 'those'} below, the month JSON will build automatically once every article has succeeded.`
+        )
+        return
       }
 
-      setGenerateProgress('Merging with month data…')
-
-      const dateDMY = isoToDMY(gameDate)
-      const dayMonthKey = monthKeyFromDMY(dateDMY)
-      const nextVer = nextMonthVerStamp(currentRecallRoot, dayMonthKey)
-      const dayTopicsJson = buildTopicsJson({ dateDMY, ver: nextVer, generatedList })
-
-      let serverMonthJson = null
-      const monthRes = await fetchFresh(`${RECALL_GAME_BASE}/${dayMonthKey}.json`)
-      if (monthRes.ok) {
-        serverMonthJson = await monthRes.json()
-      } else if (monthRes.status !== 404 && monthRes.status !== 403) {
-        // Spaces returns 403 (not 404) for a GET on a key that was never
-        // written, when the bucket doesn't allow public listing — so a
-        // 403 here just means this is a brand-new month.
-        throw new Error(`Failed to load ${dayMonthKey}.json (${monthRes.status})`)
-      }
-
-      // `monthJsonRecall` (component state) already reflects any earlier,
-      // not-yet-published batch generated for this same month this session —
-      // union it in so that progress isn't silently lost just because this
-      // generate re-fetches the server's copy fresh.
-      const mergedMonthJson = mergeTopicsMonthJson({
-        serverMonthJson,
-        localMonthJson: monthJsonRecall,
-        dayTopics: dayTopicsJson.topics,
-        ver: nextVer,
-      })
-      const zipData = zipFileFromMonthJson(dayMonthKey, mergedMonthJson)
-
-      setTopicsJson(dayTopicsJson)
-      setMonthJsonRecall(mergedMonthJson)
-      setZipBytesRecall(zipData)
+      await buildAndMergeFromResults(results)
     } catch (err) {
       setGenerateError(err.message)
     } finally {
       setGenerating(false)
       setGenerateProgress('')
+    }
+  }
+
+  async function handleRetryArticle(article) {
+    setGenerateError('')
+    setRetryingId(article.id)
+    try {
+      const data = await generateOneArticle(article)
+      const nextResults = { ...articleResults, [article.id]: { status: 'success', data } }
+      setArticleResults(nextResults)
+
+      const allSucceeded = selectedList.every((a) => nextResults[a.id]?.status === 'success')
+      if (allSucceeded) {
+        setGenerating(true)
+        try {
+          await buildAndMergeFromResults(nextResults)
+        } finally {
+          setGenerating(false)
+          setGenerateProgress('')
+        }
+      }
+    } catch (err) {
+      setArticleResults((prev) => ({ ...prev, [article.id]: { status: 'error', error: err.message } }))
+    } finally {
+      setRetryingId(null)
     }
   }
 
@@ -529,11 +591,42 @@ function RecallGameParser() {
                 type="button"
                 className="btn btn-primary"
                 onClick={handleGenerateTopics}
-                disabled={generating || selectedList.length === 0}
+                disabled={generating || retryingId !== null || selectedList.length === 0}
               >
                 {generating ? generateProgress || 'Generating…' : 'Generate Recall Game JSON'}
               </button>
             </div>
+
+            {Object.keys(articleResults).length > 0 && (
+              <ul style={{ listStyle: 'none', margin: '12px 0 0', padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {selectedList.map((article) => {
+                  const result = articleResults[article.id]
+                  if (!result) return null
+                  return (
+                    <li key={article.id} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                        <span style={{ fontSize: 13 }}>
+                          {result.status === 'success' ? '✅' : '❌'} {article.title_en}
+                        </span>
+                        {result.status === 'error' && (
+                          <button
+                            type="button"
+                            className="btn btn-ghost"
+                            onClick={() => handleRetryArticle(article)}
+                            disabled={generating || retryingId !== null}
+                          >
+                            {retryingId === article.id ? 'Retrying…' : 'Retry'}
+                          </button>
+                        )}
+                      </div>
+                      {result.status === 'error' && (
+                        <span className="field-hint" style={{ color: '#d64545' }}>{result.error}</span>
+                      )}
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
           </section>
 
           <section className="form-card">
