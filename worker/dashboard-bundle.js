@@ -1595,8 +1595,7 @@ function normalizeAndValidateCaQb(rawData) {
 }
 
 // ---- googleServiceAccount.js ----
-const GOOGLE_SERVICE_ACCOUNT_SCOPES =
-  'https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/cloud-translation'
+const GOOGLE_SERVICE_ACCOUNT_SCOPES = 'https://www.googleapis.com/auth/spreadsheets'
 const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token'
 
 function base64UrlFromBytes(bytes) {
@@ -1657,6 +1656,40 @@ async function getGoogleAccessToken(env) {
     throw new Error(body.error_description || body.error || `Google token exchange failed (${res.status})`)
   }
   return body.access_token
+}
+
+// ---- azureTranslate.js ----
+const AZURE_TRANSLATE_ENDPOINT = 'https://api.cognitive.microsofttranslator.com'
+
+async function azureTranslateBatch(env, texts, targetLang) {
+  if (texts.length === 0) return []
+
+  const key = env.AZURE_TRANSLATOR_KEY
+  const region = env.AZURE_TRANSLATOR_REGION
+  if (!key || !region) {
+    throw new Error('Azure Translator not configured (AZURE_TRANSLATOR_KEY / AZURE_TRANSLATOR_REGION).')
+  }
+
+  const CHUNK = 100
+  const results = []
+  for (let i = 0; i < texts.length; i += CHUNK) {
+    const chunk = texts.slice(i, i + CHUNK)
+    const res = await fetch(`${AZURE_TRANSLATE_ENDPOINT}/translate?api-version=3.0&from=en&to=${targetLang}`, {
+      method: 'POST',
+      headers: {
+        'Ocp-Apim-Subscription-Key': key,
+        'Ocp-Apim-Subscription-Region': region,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(chunk.map((text) => ({ Text: text }))),
+    })
+    const body = await res.json()
+    if (!res.ok) {
+      throw new Error(body.error?.message || `Azure Translator request failed for "${targetLang}" (${res.status})`)
+    }
+    results.push(...body.map((item) => item.translations[0].text))
+  }
+  return results
 }
 
 // ---- caTranslate.js ----
@@ -1728,24 +1761,6 @@ async function fetchSheetValues(accessToken, sheetId, tabName) {
   return body.values || []
 }
 
-async function translateBatch(accessToken, texts, targetLang) {
-  if (texts.length === 0) return []
-  const CHUNK = 100
-  const results = []
-  for (let i = 0; i < texts.length; i += CHUNK) {
-    const chunk = texts.slice(i, i + CHUNK)
-    const res = await fetch('https://translation.googleapis.com/language/translate/v2', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ q: chunk, target: targetLang, source: 'en', format: 'text' }),
-    })
-    const body = await res.json()
-    if (!res.ok) throw new Error(body.error?.message || `Translate API failed for "${targetLang}" (${res.status})`)
-    results.push(...body.data.translations.map((t) => t.translatedText))
-  }
-  return results
-}
-
 async function writeTranslatedCells(accessToken, sheetId, tabName, updates) {
   if (updates.length === 0) return
   const sheetName = escapeSheetName(tabName)
@@ -1772,7 +1787,7 @@ async function runCaTranslate(env, { sheetId, tabName, mode, date }) {
     const items = queued[lang]
     byLanguage[lang] = items.length
     if (items.length === 0) continue
-    const translated = await translateBatch(accessToken, items.map((it) => it.text), lang)
+    const translated = await azureTranslateBatch(env, items.map((it) => it.text), lang)
     items.forEach((item, idx) => updates.push({ cell: item.cell, text: translated[idx] }))
   }
 
@@ -2269,6 +2284,24 @@ async function handleCaTranslate(request, env) {
   }
 }
 
+async function handleTranslateText(request, env) {
+  const { texts, targetLang } = await request.json()
+
+  if (!Array.isArray(texts) || texts.length === 0) {
+    return json(env, { error: 'Missing texts.' }, 400)
+  }
+  if (!targetLang) {
+    return json(env, { error: 'Missing targetLang.' }, 400)
+  }
+
+  try {
+    const translations = await azureTranslateBatch(env, texts, targetLang)
+    return json(env, { translations })
+  } catch (err) {
+    return json(env, { error: err.message }, 502)
+  }
+}
+
 export default {
   async fetch(request, env) {
     if (request.method === 'OPTIONS') {
@@ -2307,6 +2340,9 @@ export default {
       }
       if (request.method === 'POST' && url.pathname === '/ca-translate') {
         return await handleCaTranslate(request, env)
+      }
+      if (request.method === 'POST' && url.pathname === '/translate-text') {
+        return await handleTranslateText(request, env)
       }
       return json(env, { error: 'Not found' }, 404)
     } catch (err) {

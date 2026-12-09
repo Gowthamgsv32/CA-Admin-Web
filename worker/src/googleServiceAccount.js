@@ -1,8 +1,9 @@
 // Exchanges a Google service-account key for a short-lived OAuth access
-// token via the JWT-bearer flow — scoped for both Sheets (read/write) and
-// Cloud Translation, so CA Translate only needs one credential instead of a
-// separate Sheets OAuth setup plus a standalone Translate API key.
-const SCOPES = 'https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/cloud-translation'
+// token via the JWT-bearer flow — scoped for Sheets (read/write) only.
+// Translation itself now goes through Azure Translator (azureTranslate.js),
+// not Google Cloud Translation, so this credential no longer needs the
+// cloud-translation scope at all.
+const SCOPES = 'https://www.googleapis.com/auth/spreadsheets'
 const TOKEN_URL = 'https://oauth2.googleapis.com/token'
 
 function base64UrlFromBytes(bytes) {

@@ -9,6 +9,7 @@ import { buildCaQuestionPrompt } from './caQuestionPrompts.js'
 import { buildCaQbPrompt } from './caQbPrompts.js'
 import { normalizeAndValidateCaQb } from './caQbValidate.js'
 import { runCaTranslate } from './caTranslate.js'
+import { azureTranslateBatch } from './azureTranslate.js'
 
 const HTML_BUILDERS = {
   spoken: buildResultHtml,
@@ -478,9 +479,9 @@ async function handlePurgeCdn(request, env) {
 
 // CA Translate: fills in missing Tamil/Hindi/Malayalam title+desc cells for
 // a tab (or just one date within it), writing straight back into the
-// Google Sheet. Needs a Google service account (Sheets write + Translate
-// scopes) rather than just the read-only API key the tab-listing endpoint
-// uses, since writing cells requires OAuth.
+// Google Sheet. Needs a Google service account (Sheets write scope only —
+// translation itself goes through Azure Translator, not Google) since
+// writing cells requires OAuth.
 async function handleCaTranslate(request, env) {
   const { sheetId, tabName, mode, date } = await request.json()
 
@@ -497,6 +498,28 @@ async function handleCaTranslate(request, env) {
   try {
     const result = await runCaTranslate(env, { sheetId, tabName, mode, date })
     return json(env, result)
+  } catch (err) {
+    return json(env, { error: err.message }, 502)
+  }
+}
+
+// Plain text-list translation via Azure Translator — no Google Sheets
+// involved at all. Backs the Translation screen's CA/JSON tab, which reads
+// an already-published month JSON directly and only needs to translate
+// specific title/desc strings on demand, never write anywhere itself.
+async function handleTranslateText(request, env) {
+  const { texts, targetLang } = await request.json()
+
+  if (!Array.isArray(texts) || texts.length === 0) {
+    return json(env, { error: 'Missing texts.' }, 400)
+  }
+  if (!targetLang) {
+    return json(env, { error: 'Missing targetLang.' }, 400)
+  }
+
+  try {
+    const translations = await azureTranslateBatch(env, texts, targetLang)
+    return json(env, { translations })
   } catch (err) {
     return json(env, { error: err.message }, 502)
   }
@@ -540,6 +563,9 @@ export default {
       }
       if (request.method === 'POST' && url.pathname === '/ca-translate') {
         return await handleCaTranslate(request, env)
+      }
+      if (request.method === 'POST' && url.pathname === '/translate-text') {
+        return await handleTranslateText(request, env)
       }
       return json(env, { error: 'Not found' }, 404)
     } catch (err) {

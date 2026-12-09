@@ -1,7 +1,7 @@
 // CA Translate: fills in missing Tamil/Hindi/Malayalam title+desc cells in
-// the CA content sheet by translating the English columns with Google
-// Cloud Translation, then writing the results straight back into the sheet
-// via the Sheets API — the admin's manual translation workflow, automated.
+// the CA content sheet by translating the English columns with Azure
+// Translator, then writing the results straight back into the sheet via
+// the Sheets API — the admin's manual translation workflow, automated.
 //
 // Column layout (0-indexed) matches caSheetParser.js's existing layout for
 // this same sheet, plus two new columns (M/N) for the newly-added Malayalam
@@ -12,6 +12,7 @@
 //   10 title_ta  11 desc_ta
 //   12 title_ml  13 desc_ml   (new)
 import { getGoogleAccessToken } from './googleServiceAccount.js'
+import { azureTranslateBatch } from './azureTranslate.js'
 
 const COLS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N']
 const COL = { date: 1, titleEn: 2, descEn: 3, titleHi: 7, descHi: 8, titleTa: 10, descTa: 11, titleMl: 12, descMl: 13 }
@@ -78,28 +79,6 @@ async function fetchSheetValues(accessToken, sheetId, tabName) {
   return body.values || []
 }
 
-// Google Translate v2 accepts a batch of `q` strings per call and returns
-// translations in the same order — this keeps the whole run to at most one
-// call per target language that actually has missing cells, regardless of
-// how many rows are involved.
-async function translateBatch(accessToken, texts, targetLang) {
-  if (texts.length === 0) return []
-  const CHUNK = 100
-  const results = []
-  for (let i = 0; i < texts.length; i += CHUNK) {
-    const chunk = texts.slice(i, i + CHUNK)
-    const res = await fetch('https://translation.googleapis.com/language/translate/v2', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ q: chunk, target: targetLang, source: 'en', format: 'text' }),
-    })
-    const body = await res.json()
-    if (!res.ok) throw new Error(body.error?.message || `Translate API failed for "${targetLang}" (${res.status})`)
-    results.push(...body.data.translations.map((t) => t.translatedText))
-  }
-  return results
-}
-
 async function writeTranslatedCells(accessToken, sheetId, tabName, updates) {
   if (updates.length === 0) return
   const sheetName = escapeSheetName(tabName)
@@ -116,9 +95,10 @@ async function writeTranslatedCells(accessToken, sheetId, tabName, updates) {
 }
 
 // Orchestrates the whole run: read the live sheet -> plan what's missing ->
-// translate (one batched call per language that needs it) -> write back.
-// Returns a summary for the UI; throws on any failure (network, auth, or
-// Translate/Sheets API errors) so the caller can surface a clear error.
+// translate via Azure (one batched call per language that needs it) ->
+// write back. Returns a summary for the UI; throws on any failure (network,
+// auth, or Translate/Sheets API errors) so the caller can surface a clear
+// error.
 export async function runCaTranslate(env, { sheetId, tabName, mode, date }) {
   const accessToken = await getGoogleAccessToken(env)
   const rows = await fetchSheetValues(accessToken, sheetId, tabName)
@@ -130,7 +110,7 @@ export async function runCaTranslate(env, { sheetId, tabName, mode, date }) {
     const items = queued[lang]
     byLanguage[lang] = items.length
     if (items.length === 0) continue
-    const translated = await translateBatch(accessToken, items.map((it) => it.text), lang)
+    const translated = await azureTranslateBatch(env, items.map((it) => it.text), lang)
     items.forEach((item, idx) => updates.push({ cell: item.cell, text: translated[idx] }))
   }
 
