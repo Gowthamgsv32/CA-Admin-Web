@@ -14,6 +14,7 @@ const descriptions = {
   '/daily-bytes-month-repair': 'Calendar view of a month’s Daily Bytes data — fetch missing days and republish.',
   '/recall-game-month-repair': 'Calendar view of a month’s Recall Game data — fetch missing days and republish.',
   '/ca-qb-month-repair': 'Calendar view of a month’s CA QB game data — fetch missing days and republish.',
+  '/daily-bytes-topics-upload': 'Upload a new topics.json straight to the server and purge its CDN cache.',
 }
 
 const tools = navItems.filter((item) => item.to !== '/')

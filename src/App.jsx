@@ -12,6 +12,7 @@ import CaMonthRepair from './pages/CaMonthRepair'
 import DailyBytesMonthRepair from './pages/DailyBytesMonthRepair'
 import RecallGameMonthRepair from './pages/RecallGameMonthRepair'
 import CaQbMonthRepair from './pages/CaQbMonthRepair'
+import DailyBytesTopicsUpload from './pages/DailyBytesTopicsUpload'
 import './App.css'
 
 // Code-split: pdfjs-dist is heavy and only needed on this one page, so it
@@ -33,6 +34,7 @@ function App() {
         <Route path="daily-bytes-month-repair" element={<DailyBytesMonthRepair />} />
         <Route path="recall-game-month-repair" element={<RecallGameMonthRepair />} />
         <Route path="ca-qb-month-repair" element={<CaQbMonthRepair />} />
+        <Route path="daily-bytes-topics-upload" element={<DailyBytesTopicsUpload />} />
         <Route
           path="tnpsc-parser"
           element={
