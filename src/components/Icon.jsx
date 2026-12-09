@@ -72,6 +72,13 @@ const paths = {
       <path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
     </>
   ),
+  layers: (
+    <>
+      <path d="M12 3 2 8l10 5 10-5-10-5Z" />
+      <path d="M2 13l10 5 10-5" />
+      <path d="M2 18l10 5 10-5" />
+    </>
+  ),
 }
 
 function Icon({ name, size = 20 }) {

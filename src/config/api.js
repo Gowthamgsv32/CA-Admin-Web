@@ -33,3 +33,10 @@ export const CA_GAME_QB_ROOT_URL = `${CA_GAME_BASE}/gameRoot.json`
 // by hand. Must be shared as "Anyone with the link can view" for the gviz
 // CSV export below to work.
 export const CA_SHEET_ID = '1iS73I4l7HMvMVQ_0Sh4YKj9KpJSrHKqVAXbSaG0EzXY'
+
+// A separate staging bucket the Translation screen publishes to — kept apart
+// from CurrentAffairs/ so translated content can be reviewed there before it
+// ever touches the live root.json.
+export const TESTING_CA_BASE = 'https://healthappobjects.ams3.cdn.digitaloceanspaces.com/testing-ca'
+
+export const TESTING_CA_ROOT_URL = `${TESTING_CA_BASE}/root.json`

@@ -12,4 +12,5 @@ export const navItems = [
   { to: '/recall-game-month-repair', label: 'Recall Game Repair', icon: 'calendar' },
   { to: '/ca-qb-month-repair', label: 'CA QB Repair', icon: 'calendar' },
   { to: '/daily-bytes-topics-upload', label: 'Daily Bytes Topics Upload', icon: 'upload' },
+  { to: '/translation', label: 'Translation', icon: 'layers' },
 ]
