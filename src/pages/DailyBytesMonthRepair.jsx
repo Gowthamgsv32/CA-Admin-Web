@@ -4,6 +4,7 @@ import { MONTH_NAMES, dayOfMonthFromDMY } from '../utils/dailyBytesPublish'
 import { dmyForDay, monthKeyFor, patchMonthEntry } from '../utils/monthRepair'
 import { findFormatIssues, findIdConflicts, validateBytesEntry } from '../utils/monthRepairValidate'
 import { fetchFresh } from '../utils/freshFetch'
+import { downloadBlob } from '../utils/download'
 import { bytesToBase64, createZip } from '../utils/zip'
 import MonthCalendarGrid from '../components/MonthCalendarGrid'
 import DataCheckAlerts from '../components/DataCheckAlerts'
@@ -198,6 +199,11 @@ function DailyBytesMonthRepair() {
     }
   }
 
+  function handleDownloadMonth() {
+    if (!monthText || !monthKey) return
+    downloadBlob(monthText, `${monthKey}.json`, 'application/json')
+  }
+
   async function handlePublish() {
     setPublishError('')
     setPublishResults(null)
@@ -347,6 +353,9 @@ function DailyBytesMonthRepair() {
           <div className="result-toolbar">
             <h3>Review before publish</h3>
             <div className="result-actions">
+              <button type="button" className="btn btn-ghost" onClick={handleDownloadMonth}>
+                Download Month JSON
+              </button>
               <button type="button" className="btn btn-primary" onClick={handlePublish} disabled={publishing}>
                 {publishing ? 'Publishing…' : 'Publish to Spaces'}
               </button>
