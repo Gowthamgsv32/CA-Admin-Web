@@ -1,6 +1,6 @@
 // Turns one Current Affairs article into a full "question bank" batch — at
 // least 2 questions covering all 4 exam types (MCQ, STATEMENT, MATCH,
-// FILL_BLANK), each in en/hi/ta. Ported near-verbatim from the prompt the
+// FILL_BLANK), each in en/hi/ta/ml. Ported near-verbatim from the prompt the
 // admin already designed and hand-tested; only the topic/text interpolation
 // at the end was added. "qid" is deliberately absent from the schema — it's
 // assigned by the caller from its own running sequence, matching the
@@ -35,10 +35,12 @@ CONTENT RULES:
 - Provide a short, exam-friendly remembrance tip for EACH question
 
 LANGUAGE RULES:
-- Generate content in THREE languages:
+- Generate content in FOUR languages:
   • English (en)
   • Hindi (hi)
   • Tamil (ta)
+  • Malayalam (ml)
+- Every "question", "options", "explanation", and "tip" object MUST include all four language keys (en, hi, ta, ml) — never omit "ml" or leave it empty, even if less certain of the exact phrasing; give your best accurate Malayalam translation.
 
 OUTPUT RULES:
 - Output STRICT JSON ARRAY only
@@ -54,23 +56,27 @@ EACH QUESTION OBJECT MUST FOLLOW THIS EXACT STRUCTURE:
   "question": {
     "en": "...",
     "hi": "...",
-    "ta": "..."
+    "ta": "...",
+    "ml": "..."
   },
   "options": {
     "en": { "A": "...", "B": "...", "C": "...", "D": "..." },
     "hi": { "A": "...", "B": "...", "C": "...", "D": "..." },
-    "ta": { "A": "...", "B": "...", "C": "...", "D": "..." }
+    "ta": { "A": "...", "B": "...", "C": "...", "D": "..." },
+    "ml": { "A": "...", "B": "...", "C": "...", "D": "..." }
   },
   "answer": "A",
   "explanation": {
     "en": "...",
     "hi": "...",
-    "ta": "..."
+    "ta": "...",
+    "ml": "..."
   },
   "tip": {
     "en": "...",
     "hi": "...",
-    "ta": "..."
+    "ta": "...",
+    "ml": "..."
   }
 }
 

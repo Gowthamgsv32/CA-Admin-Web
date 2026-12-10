@@ -5,7 +5,7 @@
 // strictly validates the result so a malformed batch is rejected with a
 // clear error instead of silently shipping broken question cards to the UI.
 
-const REQUIRED_LANGS = ['en', 'hi', 'ta']
+const REQUIRED_LANGS = ['en', 'hi', 'ta', 'ml']
 const OPTION_LETTERS = ['A', 'B', 'C', 'D']
 const VALID_TYPES = ['MCQ', 'STATEMENT', 'MATCH', 'FILL_BLANK']
 const VALID_DIFFICULTIES = ['Easy', 'Medium', 'Hard']
@@ -62,19 +62,19 @@ function validateQuestion(question, position) {
     errors.push(`${label}: "difficulty" must be one of ${VALID_DIFFICULTIES.join('/')} (got ${JSON.stringify(question.difficulty)}).`)
   }
   if (!isLangTextMap(question.question)) {
-    errors.push(`${label}: "question" must be an { en, hi, ta } object of non-empty strings.`)
+    errors.push(`${label}: "question" must be an { en, hi, ta, ml } object of non-empty strings.`)
   }
   if (!isOptionsMap(question.options)) {
-    errors.push(`${label}: "options" must be an { en, hi, ta } object, each with non-empty A/B/C/D strings.`)
+    errors.push(`${label}: "options" must be an { en, hi, ta, ml } object, each with non-empty A/B/C/D strings.`)
   }
   if (!OPTION_LETTERS.includes(question.answer)) {
     errors.push(`${label}: "answer" must be one of A/B/C/D (got ${JSON.stringify(question.answer)}).`)
   }
   if (!isLangTextMap(question.explanation)) {
-    errors.push(`${label}: "explanation" must be an { en, hi, ta } object of non-empty strings.`)
+    errors.push(`${label}: "explanation" must be an { en, hi, ta, ml } object of non-empty strings.`)
   }
   if (!isLangTextMap(question.tip)) {
-    errors.push(`${label}: "tip" must be an { en, hi, ta } object of non-empty strings.`)
+    errors.push(`${label}: "tip" must be an { en, hi, ta, ml } object of non-empty strings.`)
   }
 
   return errors

@@ -14,6 +14,7 @@ const LANGS = [
   { value: 'en', label: 'English' },
   { value: 'hi', label: 'हिंदी' },
   { value: 'ta', label: 'தமிழ்' },
+  { value: 'ml', label: 'മലയാളം' },
 ]
 
 const TYPE_LABELS = {
