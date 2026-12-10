@@ -1432,8 +1432,28 @@ Rules:
 - Keep questions and options strictly factual and verifiable from the given text — never invent facts, dates, or numbers not present in the article.
 - "ca_c" should normally match the article's given Category; use a more specific standard news-category label (e.g. "International", "National", "Sports", "Science", "Economy", "Person in News", "Awards") only when the question is drawn from a static-GK tangent that's clearly a different topic than the main category.
 - Every Tamil, Hindi, and Malayalam field must be a real, accurate, natural translation — never left in English, never machine-garbled.
+- Every object MUST contain all 27 keys shown above, with none omitted — in particular, never drop q_ml, o_a_ml, o_b_ml, o_c_ml, o_d_ml, or exp_ml. If you are less certain of the exact Malayalam phrasing, still provide your best accurate translation rather than leaving the key out or empty.
 - Do NOT include a "qid" field in any object — it is added separately by the caller.
 - Return ONLY the JSON array, nothing else.`
+}
+
+const CA_QUESTION_REQUIRED_FIELDS = [
+  'q', 'q_ta', 'q_hi', 'q_ml',
+  'o_a', 'o_a_ta', 'o_a_hi', 'o_a_ml',
+  'o_b', 'o_b_ta', 'o_b_hi', 'o_b_ml',
+  'o_c', 'o_c_ta', 'o_c_hi', 'o_c_ml',
+  'o_d', 'o_d_ta', 'o_d_hi', 'o_d_ml',
+  'exp', 'exp_ta', 'exp_hi', 'exp_ml',
+  'ca_c',
+]
+
+function findMissingCaQuestionFields(data) {
+  const issues = []
+  data.forEach((q, i) => {
+    const missing = CA_QUESTION_REQUIRED_FIELDS.filter((f) => !(typeof q?.[f] === 'string' && q[f].trim()))
+    if (missing.length > 0) issues.push({ index: i, missing })
+  })
+  return issues
 }
 
 // ---- caQbPrompts.js ----
@@ -2092,6 +2112,12 @@ async function handleGenerateCaQuestions(request, env) {
 
   if (!Array.isArray(data)) {
     return json(env, { error: 'Gemini did not return a JSON array.' }, 502)
+  }
+
+  const caQuestionIssues = findMissingCaQuestionFields(data)
+  if (caQuestionIssues.length > 0) {
+    const detail = caQuestionIssues.map((i) => `question ${i.index + 1} missing: ${i.missing.join(', ')}`).join('; ')
+    return json(env, { error: `Gemini response is missing required fields (${detail}). Try again.` }, 502)
   }
 
   return json(env, { data })
