@@ -63,6 +63,7 @@ Rules:
 - Keep questions and options strictly factual and verifiable from the given text — never invent facts, dates, or numbers not present in the article.
 - "ca_c" should normally match the article's given Category; use a more specific standard news-category label (e.g. "International", "National", "Sports", "Science", "Economy", "Person in News", "Awards") only when the question is drawn from a static-GK tangent that's clearly a different topic than the main category.
 - Every Tamil, Hindi, and Malayalam field must be a real, accurate, natural translation — never left in English, never machine-garbled.
+- Every object MUST contain all 27 keys shown above, with none omitted — in particular, never drop q_ml, o_a_ml, o_b_ml, o_c_ml, o_d_ml, or exp_ml. If you are less certain of the exact Malayalam phrasing, still provide your best accurate translation rather than leaving the key out or empty.
 - Do NOT include a "qid" field in any object — it is added separately by the caller.
 - Return ONLY the JSON array, nothing else.`
 }

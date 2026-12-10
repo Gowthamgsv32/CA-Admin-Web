@@ -6,6 +6,7 @@ import { buildRecallGamePrompt } from './recallGamePrompts.js'
 import { validateRecallGameData } from './recallGameValidate.js'
 import { buildTnpscPrompt } from './tnpscPrompts.js'
 import { buildCaQuestionPrompt } from './caQuestionPrompts.js'
+import { findMissingCaQuestionFields } from './caQuestionValidate.js'
 import { buildCaQbPrompt } from './caQbPrompts.js'
 import { normalizeAndValidateCaQb } from './caQbValidate.js'
 import { runCaTranslate } from './caTranslate.js'
@@ -300,6 +301,12 @@ async function handleGenerateCaQuestions(request, env) {
 
   if (!Array.isArray(data)) {
     return json(env, { error: 'Gemini did not return a JSON array.' }, 502)
+  }
+
+  const issues = findMissingCaQuestionFields(data)
+  if (issues.length > 0) {
+    const detail = issues.map((i) => `question ${i.index + 1} missing: ${i.missing.join(', ')}`).join('; ')
+    return json(env, { error: `Gemini response is missing required fields (${detail}). Try again.` }, 502)
   }
 
   return json(env, { data })
