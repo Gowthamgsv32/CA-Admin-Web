@@ -1368,7 +1368,7 @@ ${pdfText}
 
 // ---- caQuestionPrompts.js ----
 // Turns a day's Current Affairs cas entries into TNPSC/competitive-exam-style
-// MCQ objects — 2 per cas entry, in en/ta/hi. "qid" is deliberately NOT part
+// MCQ objects — 2 per cas entry, in en/ta/hi/ml. "qid" is deliberately NOT part
 // of the model's output: it's assigned by the caller from its own running
 // sequence, matching the "never trust the model with our own numbering"
 // convention used elsewhere in this worker (see handleGenerate's day number).
@@ -1399,23 +1399,29 @@ Output a single JSON array with exactly ${casItems.length * 2} objects, grouped 
   "q": "<question in English>",
   "q_ta": "<same question in Tamil>",
   "q_hi": "<same question in Hindi>",
+  "q_ml": "<same question in Malayalam>",
   "is_m_o": false,
   "ans": "A",
   "o_a": "<option A in English>",
   "o_a_ta": "<option A in Tamil>",
   "o_a_hi": "<option A in Hindi>",
+  "o_a_ml": "<option A in Malayalam>",
   "o_b": "<option B in English>",
   "o_b_ta": "<option B in Tamil>",
   "o_b_hi": "<option B in Hindi>",
+  "o_b_ml": "<option B in Malayalam>",
   "o_c": "<option C in English>",
   "o_c_ta": "<option C in Tamil>",
   "o_c_hi": "<option C in Hindi>",
+  "o_c_ml": "<option C in Malayalam>",
   "o_d": "<option D in English>",
   "o_d_ta": "<option D in Tamil>",
   "o_d_hi": "<option D in Hindi>",
+  "o_d_ml": "<option D in Malayalam>",
   "exp": "<1-2 sentence explanation in English citing the source fact>",
   "exp_ta": "<same explanation in Tamil>",
   "exp_hi": "<same explanation in Hindi>",
+  "exp_ml": "<same explanation in Malayalam>",
   "ca_c": "<category label>"
 }
 
@@ -1425,7 +1431,7 @@ Rules:
 - Distractors must be plausible (real related names/numbers/places), never absurd or obviously wrong.
 - Keep questions and options strictly factual and verifiable from the given text — never invent facts, dates, or numbers not present in the article.
 - "ca_c" should normally match the article's given Category; use a more specific standard news-category label (e.g. "International", "National", "Sports", "Science", "Economy", "Person in News", "Awards") only when the question is drawn from a static-GK tangent that's clearly a different topic than the main category.
-- Every Tamil and Hindi field must be a real, accurate, natural translation — never left in English, never machine-garbled.
+- Every Tamil, Hindi, and Malayalam field must be a real, accurate, natural translation — never left in English, never machine-garbled.
 - Do NOT include a "qid" field in any object — it is added separately by the caller.
 - Return ONLY the JSON array, nothing else.`
 }
