@@ -53,7 +53,14 @@ function CAParser() {
 
   const [generatedQuestions, setGeneratedQuestions] = useState([])
   const [questionsLoading, setQuestionsLoading] = useState(false)
+  const [questionsProgress, setQuestionsProgress] = useState('')
   const [questionsError, setQuestionsError] = useState('')
+  // Per-article generation outcome, keyed by cas id — { status: 'success'|'error', data?, error? }.
+  // Lets one article's failure be retried on its own instead of re-running
+  // the whole day's batch (which also meant re-spending Gemini quota on
+  // articles that had already succeeded).
+  const [articleResults, setArticleResults] = useState({})
+  const [retryingId, setRetryingId] = useState(null)
 
   const [publishingCa, setPublishingCa] = useState(false)
   const [publishCaError, setPublishCaError] = useState('')
@@ -219,6 +226,7 @@ function CAParser() {
   // existing month's questions so qid numbering starts from the right place.
   useEffect(() => {
     setGeneratedQuestions([])
+    setArticleResults({})
   }, [genDate])
 
   useEffect(() => {
@@ -283,8 +291,37 @@ function CAParser() {
       .finally(() => setCaGameMonthLoading(false))
   }, [genMonthKey])
 
+  async function generateQuestionsForArticle(article) {
+    const res = await fetch(`${WORKER_URL}/generate-ca-questions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        cas: [{ title_en: article.title_en, desc_en: article.desc_en, category: article.category, date: article.date }],
+      }),
+    })
+    const result = await res.json()
+    if (!res.ok || result.error) throw new Error(result.error || `Request failed (${res.status})`)
+    if (!Array.isArray(result.data) || result.data.length !== 2) {
+      throw new Error(`Expected 2 questions, got ${result.data?.length ?? 0}.`)
+    }
+    return result.data
+  }
+
+  // Flattens every article's 2 questions (in dayJsonPreview.cas order, so
+  // the result is identical regardless of which articles needed a retry)
+  // and stamps qid sequentially, continuing from whatever's already
+  // published this month.
+  function buildGeneratedQuestionsFrom(results) {
+    const dateDigits = genDate.replace(/-/g, '')
+    const startSeq = (remoteMonthQuestions?.length || 0) + 1
+    const flat = dayJsonPreview.cas.flatMap((article) => results[article.id].data)
+    return flat.map((q, i) => ({ qid: Number(`${dateDigits}${startSeq + i}`), ...q }))
+  }
+
   async function handleGenerateQuestions() {
     setQuestionsError('')
+    setArticleResults({})
+    setGeneratedQuestions([])
 
     if (!dayJsonPreview || dayJsonPreview.cas.length === 0) {
       setQuestionsError('No cas entries for the selected date.')
@@ -293,37 +330,51 @@ function CAParser() {
 
     setQuestionsLoading(true)
     try {
-      const res = await fetch(`${WORKER_URL}/generate-ca-questions`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          cas: dayJsonPreview.cas.map((c) => ({
-            title_en: c.title_en,
-            desc_en: c.desc_en,
-            category: c.category,
-            date: c.date,
-          })),
-        }),
-      })
-      const result = await res.json()
-      if (!res.ok) throw new Error(result.error || `Request failed (${res.status})`)
-
-      const expected = dayJsonPreview.cas.length * 2
-      if (!Array.isArray(result.data) || result.data.length !== expected) {
-        throw new Error(`Expected ${expected} questions, got ${result.data?.length ?? 0}.`)
+      // Every article is attempted even if an earlier one fails, so one bad
+      // generation doesn't throw away work already done on the rest of the
+      // day — failures surface as a per-article Retry button instead.
+      const results = {}
+      const articles = dayJsonPreview.cas
+      for (let i = 0; i < articles.length; i++) {
+        const article = articles[i]
+        setQuestionsProgress(`Generating ${i + 1} of ${articles.length}…`)
+        try {
+          const data = await generateQuestionsForArticle(article)
+          results[article.id] = { status: 'success', data }
+        } catch (err) {
+          results[article.id] = { status: 'error', error: err.message }
+        }
       }
+      setArticleResults(results)
 
-      const dateDigits = genDate.replace(/-/g, '')
-      const startSeq = (remoteMonthQuestions?.length || 0) + 1
-      const stamped = result.data.map((q, i) => ({
-        qid: Number(`${dateDigits}${startSeq + i}`),
-        ...q,
-      }))
-      setGeneratedQuestions(stamped)
-    } catch (err) {
-      setQuestionsError(err.message)
+      const failedCount = Object.values(results).filter((r) => r.status === 'error').length
+      if (failedCount > 0) {
+        setQuestionsError(
+          `${failedCount} article${failedCount === 1 ? '' : 's'} failed to generate — retry just ${failedCount === 1 ? 'it' : 'those'} below.`
+        )
+        return
+      }
+      setGeneratedQuestions(buildGeneratedQuestionsFrom(results))
     } finally {
       setQuestionsLoading(false)
+      setQuestionsProgress('')
+    }
+  }
+
+  async function handleRetryQuestionArticle(article) {
+    setQuestionsError('')
+    setRetryingId(article.id)
+    try {
+      const data = await generateQuestionsForArticle(article)
+      const nextResults = { ...articleResults, [article.id]: { status: 'success', data } }
+      setArticleResults(nextResults)
+
+      const allSucceeded = dayJsonPreview.cas.every((a) => nextResults[a.id]?.status === 'success')
+      if (allSucceeded) setGeneratedQuestions(buildGeneratedQuestionsFrom(nextResults))
+    } catch (err) {
+      setArticleResults((prev) => ({ ...prev, [article.id]: { status: 'error', error: err.message } }))
+    } finally {
+      setRetryingId(null)
     }
   }
 
@@ -742,10 +793,16 @@ function CAParser() {
               type="button"
               className="btn btn-primary"
               onClick={handleGenerateQuestions}
-              disabled={questionsLoading || remoteMonthLoading || !dayJsonPreview || dayJsonPreview.cas.length === 0}
+              disabled={
+                questionsLoading ||
+                retryingId !== null ||
+                remoteMonthLoading ||
+                !dayJsonPreview ||
+                dayJsonPreview.cas.length === 0
+              }
             >
               {questionsLoading
-                ? 'Generating…'
+                ? questionsProgress || 'Generating…'
                 : `Generate Questions (${dayJsonPreview ? dayJsonPreview.cas.length * 2 : 0})`}
             </button>
             {generatedQuestions.length > 0 && (
@@ -754,6 +811,37 @@ function CAParser() {
               </span>
             )}
           </div>
+
+          {Object.keys(articleResults).length > 0 && dayJsonPreview && (
+            <ul style={{ listStyle: 'none', margin: '12px 0 0', padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {dayJsonPreview.cas.map((article) => {
+                const result = articleResults[article.id]
+                if (!result) return null
+                return (
+                  <li key={article.id} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                      <span style={{ fontSize: 13 }}>
+                        {result.status === 'success' ? '✅' : '❌'} {article.title_en}
+                      </span>
+                      {result.status === 'error' && (
+                        <button
+                          type="button"
+                          className="btn btn-ghost"
+                          onClick={() => handleRetryQuestionArticle(article)}
+                          disabled={questionsLoading || retryingId !== null}
+                        >
+                          {retryingId === article.id ? 'Retrying…' : 'Retry'}
+                        </button>
+                      )}
+                    </div>
+                    {result.status === 'error' && (
+                      <span className="field-hint" style={{ color: '#d64545' }}>{result.error}</span>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+          )}
 
           {caRootLoading && <p className="field-hint">Loading current root.json…</p>}
           {caRootError && <div className="alert alert-error">{caRootError}</div>}
