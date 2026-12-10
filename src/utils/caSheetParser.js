@@ -9,7 +9,7 @@
 //   6  tags (unused — the Kotlin script computed but never wrote this field)
 //   7  title_hi       8  desc_hi       9  shorts_hi
 //   10 title_ta       11 desc_ta
-//   12 title_ml       13 desc_ml   (same M/N columns CA Translate writes to)
+//   18 title_ml       19 desc_ml   (S/T columns, where Malayalam was hand-added)
 // id = Number(date-with-dashes-removed + idSuffix), matching
 // `splittedList[1].replace("-", "") + splittedList[0]).toLong()`.
 
@@ -101,8 +101,8 @@ export function parseCaRow(fields, version) {
     shorts_hi: fields[9] || '',
     title_ta: fields[10] || '',
     desc_ta: fields[11] || '',
-    title_ml: fields[12] || '',
-    desc_ml: fields[13] || '',
+    title_ml: fields[18] || '',
+    desc_ml: fields[19] || '',
     ver: version,
   }
 }

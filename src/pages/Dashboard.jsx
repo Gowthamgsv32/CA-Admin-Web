@@ -16,6 +16,7 @@ const descriptions = {
   '/ca-qb-month-repair': 'Calendar view of a month’s CA QB game data — fetch missing days and republish.',
   '/daily-bytes-topics-upload': 'Upload a new topics.json straight to the server and purge its CDN cache.',
   '/translation': 'Review and publish translated content to the staging bucket before it goes live.',
+  '/ca-regenerate-month': 'Rebuild an entire month’s cas + questions from the sheet, with Malayalam, and republish.',
 }
 
 const tools = navItems.filter((item) => item.to !== '/')

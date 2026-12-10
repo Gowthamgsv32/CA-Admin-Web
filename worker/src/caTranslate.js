@@ -4,18 +4,16 @@
 // the Sheets API — the admin's manual translation workflow, automated.
 //
 // Column layout (0-indexed) matches caSheetParser.js's existing layout for
-// this same sheet, plus two new columns (M/N) for the newly-added Malayalam
-// translation, appended after the existing Tamil columns so none of the
-// existing column indices shift:
+// this same sheet, plus the Malayalam columns (S/T) hand-added there:
 //   1 date   2 title_en   3 desc_en
 //   7 title_hi   8 desc_hi
 //   10 title_ta  11 desc_ta
-//   12 title_ml  13 desc_ml   (new)
+//   18 title_ml  19 desc_ml
 import { getGoogleAccessToken } from './googleServiceAccount.js'
 import { azureTranslateBatch } from './azureTranslate.js'
 
-const COLS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N']
-const COL = { date: 1, titleEn: 2, descEn: 3, titleHi: 7, descHi: 8, titleTa: 10, descTa: 11, titleMl: 12, descMl: 13 }
+const COLS = Array.from({ length: 20 }, (_, i) => String.fromCharCode(65 + i)) // A..T
+const COL = { date: 1, titleEn: 2, descEn: 3, titleHi: 7, descHi: 8, titleTa: 10, descTa: 11, titleMl: 18, descMl: 19 }
 const TARGET_LANGS = [
   { lang: 'hi', titleCol: COL.titleHi, descCol: COL.descHi },
   { lang: 'ta', titleCol: COL.titleTa, descCol: COL.descTa },
@@ -70,7 +68,7 @@ export function buildTranslationPlan(rows, { mode, date }) {
 }
 
 async function fetchSheetValues(accessToken, sheetId, tabName) {
-  const range = encodeURIComponent(`'${escapeSheetName(tabName)}'!A1:N5000`)
+  const range = encodeURIComponent(`'${escapeSheetName(tabName)}'!A1:T5000`)
   const res = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${range}`, {
     headers: { Authorization: `Bearer ${accessToken}` },
   })

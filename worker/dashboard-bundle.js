@@ -1699,7 +1699,7 @@ async function azureTranslateBatch(env, texts, targetLang) {
 }
 
 // ---- caTranslate.js ----
-const CA_TRANSLATE_COLS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N']
+const CA_TRANSLATE_COLS = Array.from({ length: 20 }, (_, i) => String.fromCharCode(65 + i)) // A..T
 const CA_TRANSLATE_COL = {
   date: 1,
   titleEn: 2,
@@ -1708,8 +1708,8 @@ const CA_TRANSLATE_COL = {
   descHi: 8,
   titleTa: 10,
   descTa: 11,
-  titleMl: 12,
-  descMl: 13,
+  titleMl: 18,
+  descMl: 19,
 }
 const CA_TRANSLATE_TARGET_LANGS = [
   { lang: 'hi', titleCol: CA_TRANSLATE_COL.titleHi, descCol: CA_TRANSLATE_COL.descHi },
@@ -1758,7 +1758,7 @@ function buildTranslationPlan(rows, { mode, date }) {
 }
 
 async function fetchSheetValues(accessToken, sheetId, tabName) {
-  const range = encodeURIComponent(`'${escapeSheetName(tabName)}'!A1:N5000`)
+  const range = encodeURIComponent(`'${escapeSheetName(tabName)}'!A1:T5000`)
   const res = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${sheetId}/values/${range}`, {
     headers: { Authorization: `Bearer ${accessToken}` },
   })
