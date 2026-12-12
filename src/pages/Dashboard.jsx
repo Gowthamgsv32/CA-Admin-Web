@@ -17,6 +17,7 @@ const descriptions = {
   '/daily-bytes-topics-upload': 'Upload a new topics.json straight to the server and purge its CDN cache.',
   '/translation': 'Review and publish translated content to the staging bucket before it goes live.',
   '/ca-regenerate-month': 'Rebuild an entire month’s cas + questions from the sheet, with Malayalam, and republish.',
+  '/ca-qb-regenerate-month': 'Rebuild an entire month’s question bank from published articles, with Malayalam, and republish.',
 }
 
 const tools = navItems.filter((item) => item.to !== '/')

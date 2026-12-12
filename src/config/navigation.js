@@ -14,4 +14,5 @@ export const navItems = [
   { to: '/daily-bytes-topics-upload', label: 'Daily Bytes Topics Upload', icon: 'upload' },
   { to: '/translation', label: 'Translation', icon: 'layers' },
   { to: '/ca-regenerate-month', label: 'CA Regenerate Month', icon: 'refresh' },
+  { to: '/ca-qb-regenerate-month', label: 'CA QB Regenerate Month', icon: 'refresh' },
 ]
