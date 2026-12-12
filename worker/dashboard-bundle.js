@@ -1459,7 +1459,7 @@ function findMissingCaQuestionFields(data) {
 // ---- caQbPrompts.js ----
 // Turns one Current Affairs article into a full "question bank" batch — at
 // least 2 questions covering all 4 exam types (MCQ, STATEMENT, MATCH,
-// FILL_BLANK), each in en/hi/ta. Ported near-verbatim from the prompt the
+// FILL_BLANK), each in en/hi/ta/ml. Ported near-verbatim from the prompt the
 // admin already designed and hand-tested; only the topic/text interpolation
 // at the end was added. "qid" is deliberately absent from the schema — it's
 // assigned by the caller from its own running sequence, matching the
@@ -1494,10 +1494,12 @@ CONTENT RULES:
 - Provide a short, exam-friendly remembrance tip for EACH question
 
 LANGUAGE RULES:
-- Generate content in THREE languages:
+- Generate content in FOUR languages:
   • English (en)
   • Hindi (hi)
   • Tamil (ta)
+  • Malayalam (ml)
+- Every "question", "options", "explanation", and "tip" object MUST include all four language keys (en, hi, ta, ml) — never omit "ml" or leave it empty, even if less certain of the exact phrasing; give your best accurate Malayalam translation.
 
 OUTPUT RULES:
 - Output STRICT JSON ARRAY only
@@ -1513,23 +1515,27 @@ EACH QUESTION OBJECT MUST FOLLOW THIS EXACT STRUCTURE:
   "question": {
     "en": "...",
     "hi": "...",
-    "ta": "..."
+    "ta": "...",
+    "ml": "..."
   },
   "options": {
     "en": { "A": "...", "B": "...", "C": "...", "D": "..." },
     "hi": { "A": "...", "B": "...", "C": "...", "D": "..." },
-    "ta": { "A": "...", "B": "...", "C": "...", "D": "..." }
+    "ta": { "A": "...", "B": "...", "C": "...", "D": "..." },
+    "ml": { "A": "...", "B": "...", "C": "...", "D": "..." }
   },
   "answer": "A",
   "explanation": {
     "en": "...",
     "hi": "...",
-    "ta": "..."
+    "ta": "...",
+    "ml": "..."
   },
   "tip": {
     "en": "...",
     "hi": "...",
-    "ta": "..."
+    "ta": "...",
+    "ml": "..."
   }
 }
 
@@ -1541,7 +1547,7 @@ ${topic}`
 }
 
 // ---- caQbValidate.js ----
-const CA_QB_REQUIRED_LANGS = ['en', 'hi', 'ta']
+const CA_QB_REQUIRED_LANGS = ['en', 'hi', 'ta', 'ml']
 const CA_QB_OPTION_LETTERS = ['A', 'B', 'C', 'D']
 const CA_QB_VALID_TYPES = ['MCQ', 'STATEMENT', 'MATCH', 'FILL_BLANK']
 const CA_QB_VALID_DIFFICULTIES = ['Easy', 'Medium', 'Hard']
@@ -1596,19 +1602,19 @@ function validateQuestion(question, position) {
     errors.push(`${label}: "difficulty" must be one of ${CA_QB_VALID_DIFFICULTIES.join('/')} (got ${JSON.stringify(question.difficulty)}).`)
   }
   if (!isLangTextMap(question.question)) {
-    errors.push(`${label}: "question" must be an { en, hi, ta } object of non-empty strings.`)
+    errors.push(`${label}: "question" must be an { en, hi, ta, ml } object of non-empty strings.`)
   }
   if (!isOptionsMap(question.options)) {
-    errors.push(`${label}: "options" must be an { en, hi, ta } object, each with non-empty A/B/C/D strings.`)
+    errors.push(`${label}: "options" must be an { en, hi, ta, ml } object, each with non-empty A/B/C/D strings.`)
   }
   if (!CA_QB_OPTION_LETTERS.includes(question.answer)) {
     errors.push(`${label}: "answer" must be one of A/B/C/D (got ${JSON.stringify(question.answer)}).`)
   }
   if (!isLangTextMap(question.explanation)) {
-    errors.push(`${label}: "explanation" must be an { en, hi, ta } object of non-empty strings.`)
+    errors.push(`${label}: "explanation" must be an { en, hi, ta, ml } object of non-empty strings.`)
   }
   if (!isLangTextMap(question.tip)) {
-    errors.push(`${label}: "tip" must be an { en, hi, ta } object of non-empty strings.`)
+    errors.push(`${label}: "tip" must be an { en, hi, ta, ml } object of non-empty strings.`)
   }
 
   return errors
@@ -2156,7 +2162,7 @@ async function handleGetSheetTabs(request, env) {
 
 const CA_QB_GENERATION_CONFIG = {
   temperature: 0.4,
-  maxOutputTokens: 8192,
+  maxOutputTokens: 12288,
   thinkingConfig: { thinkingBudget: 0 },
 }
 

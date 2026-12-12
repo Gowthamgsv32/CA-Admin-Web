@@ -345,7 +345,10 @@ async function handleGetSheetTabs(request, env) {
 
 const CA_QB_GENERATION_CONFIG = {
   temperature: 0.4,
-  maxOutputTokens: 8192,
+  // Bumped from 8192 when Malayalam was added as a 4th language (question/
+  // options/explanation/tip each gained an "ml" entry — roughly a third
+  // more text per question) to keep the same truncation headroom.
+  maxOutputTokens: 12288,
   thinkingConfig: { thinkingBudget: 0 },
 }
 
