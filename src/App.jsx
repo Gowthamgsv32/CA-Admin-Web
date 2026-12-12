@@ -15,6 +15,7 @@ import CaQbMonthRepair from './pages/CaQbMonthRepair'
 import DailyBytesTopicsUpload from './pages/DailyBytesTopicsUpload'
 import Translation from './pages/Translation'
 import CaRegenerateMonth from './pages/CaRegenerateMonth'
+import CaQbRegenerateMonth from './pages/CaQbRegenerateMonth'
 import './App.css'
 
 // Code-split: pdfjs-dist is heavy and only needed on this one page, so it
@@ -39,6 +40,7 @@ function App() {
         <Route path="daily-bytes-topics-upload" element={<DailyBytesTopicsUpload />} />
         <Route path="translation" element={<Translation />} />
         <Route path="ca-regenerate-month" element={<CaRegenerateMonth />} />
+        <Route path="ca-qb-regenerate-month" element={<CaQbRegenerateMonth />} />
         <Route
           path="tnpsc-parser"
           element={
