@@ -183,6 +183,31 @@ function CaQbRegenerateMonth() {
     }
   }
 
+  async function handleRetryFailed() {
+    if (!articles) return
+    const failedArticles = articles.filter((a) => articleResults[a.key]?.status === 'error')
+    if (failedArticles.length === 0) return
+
+    setGenerating(true)
+    try {
+      const results = { ...articleResults }
+      for (let i = 0; i < failedArticles.length; i++) {
+        const article = failedArticles[i]
+        setGenerateProgress(`Retrying ${i + 1} of ${failedArticles.length}…`)
+        try {
+          const data = await generateQbForArticle(article)
+          results[article.key] = { status: 'success', data }
+        } catch (err) {
+          results[article.key] = { status: 'error', error: err.message }
+        }
+      }
+      setArticleResults(results)
+    } finally {
+      setGenerating(false)
+      setGenerateProgress('')
+    }
+  }
+
   const allSucceeded = Boolean(
     articles && articles.length > 0 && articles.every((a) => articleResults[a.key]?.status === 'success')
   )
@@ -395,6 +420,11 @@ function CaQbRegenerateMonth() {
               <button type="button" className="btn btn-primary" onClick={handleGenerateAll} disabled={generating || retryingKey !== null}>
                 {generating ? generateProgress || 'Generating…' : 'Generate QB for All Articles'}
               </button>
+              {failedCount > 0 && (
+                <button type="button" className="btn btn-ghost" onClick={handleRetryFailed} disabled={generating || retryingKey !== null}>
+                  {generating ? generateProgress || 'Retrying…' : `Retry Failed (${failedCount})`}
+                </button>
+              )}
             </div>
           </div>
 
